@@ -1,92 +1,123 @@
-# Cat Cursor
+# Cat Cursor, rounder and quicker
 
-Your mouse pointer, replaced by a little cat that runs after your mouse. Or a fox. Or a bunny.
+**English** · [简体中文](README.zh-Hans.md)
 
-![Characters running and talking](docs/demo.gif)
+Your mouse pointer, replaced by a little cat that runs after your mouse. This is a fork of [brocketdesign/cat-cursor](https://github.com/brocketdesign/cat-cursor) in which the cat has a new body and new moves, and answers clicks faster.
 
-**[Download for Mac](https://github.com/brocketdesign/cat-cursor/releases/latest/download/Cat-Cursor.zip)** · macOS 14 or later, Apple Silicon and Intel
+![Walk, run, stretch, fall, wake up and purr, before and after](https://raw.githubusercontent.com/XSGZLS711/cat-cursor/pr-images/look-5-moves.gif)
 
-**[Download for Windows](https://github.com/brocketdesign/cat-cursor/releases/latest/download/Cat-Cursor-Windows.zip)** · Windows 10 or 11, new and a little less tested
+In every picture here, "Before" is the original and "After" is this fork.
 
-[Watch the video](https://github.com/brocketdesign/cat-cursor/releases/latest/download/cat-cursor-square.mp4)
+> [!NOTE]
+> The new version is in the [`livelier`](https://github.com/XSGZLS711/cat-cursor/tree/livelier) branch. `main` has the original's code, and only this page is different.
 
-## Install on a Mac
+## What's different
 
-1. Download and open the zip, then drag **Cat Cursor** to your Applications folder.
-2. Open it. macOS blocks it the first time, because the app isn't registered with Apple (that needs a paid developer account).
-3. Go to **System Settings > Privacy & Security**, scroll down and click **Open Anyway**. You only do this once.
+- **Body:** the head is rounder, the ears are smooth, the legs are in one piece with the body and the tail is thinner.
+- **Moves:** the cat curls up to sleep, stretches low, lands on its back when it falls and rolls up into a ball.
+- **Following:** a small move of the pointer turns the cat only a little, and it looks where the pointer is going.
+- **Clicks:** the paw sets off at once instead of being lifted first.
 
-## Install on Windows
+| On an M4 MacBook Air | Original | This fork |
+|---|---|---|
+| From a click to the paw on the pointer | 117 ms | 50 ms |
+| Graphics chip, for each picture | 1.7 to 2.5 ms | 0.7 to 1.1 ms |
+| Processor, for each picture | 0.2 ms | 0.8 to 1.5 ms |
 
-1. Download the zip, right-click it and choose **Extract All**.
-2. Open **Cat Cursor.exe**. Windows shows a blue warning, because the app isn't signed (that needs a paid certificate). Click **More info > Run anyway**.
+The processor has more to do because it works out the thin lines on the cat.
 
-There is nothing else to install. The cat's icon sits next to the clock, and Control-Alt-Shift-C turns it on or off. To remove the app, quit it from that icon and delete the file.
+All the characters have the new body and keep their colours, markings and costumes:
 
-## Turning it off
+![17 characters, before and after](https://raw.githubusercontent.com/XSGZLS711/cat-cursor/pr-images/look-4-characters.png)
 
-The app asks for no permissions and never goes online. On a Mac, to turn the cat off, press Control-Option-Command-C or use its menu bar icon. Quitting brings your normal arrow back.
+<details>
+<summary>More pictures: eight sides, eight moves, a roll, a click</summary>
 
-## What it does
+![The cat from eight sides, before and after](https://raw.githubusercontent.com/XSGZLS711/cat-cursor/pr-images/look-1-angles.png)
 
-![Every reaction](docs/reactions.png)
+![Eight moves, before and after](https://raw.githubusercontent.com/XSGZLS711/cat-cursor/pr-images/look-2-moves.png)
 
-Clicks, scrolling, purring and dizzy falls have soft sound effects, and each animal has its own voice. Turn them on or off in the app's icon menu, or set the volume in the **Cursor** tab.
+![Eight moments of a roll, before and after](https://raw.githubusercontent.com/XSGZLS711/cat-cursor/pr-images/look-3-roll.png)
 
-It also has a ball of yarn you can throw around the screen (in the same menu).
+![The eight frames after a click, before and after](https://raw.githubusercontent.com/XSGZLS711/cat-cursor/pr-images/1-click.png)
 
-## Toys
+</details>
 
-![Batting yarn, stalking a wind-up mouse, swatting a feather, hugging a plush fish](docs/toys.png)
+## Try it
 
-Leave the mouse alone for a few seconds and your cat starts to play. Pick its toy in the **Cursor** tab: a ball of yarn, a wind-up mouse, a feather, a plush fish, a surprise, or nothing.
+This fork has no release of its own. The downloads on the [original's page](https://github.com/brocketdesign/cat-cursor#readme) work too, but without the changes above.
 
-## 12 characters
+### Mac
 
-![The built-in characters](docs/characters.png)
+You need macOS 14 or later and Xcode's command line tools.
 
-## 6 superheroes (Mac only for now)
+```sh
+git clone -b livelier https://github.com/XSGZLS711/cat-cursor.git
+cd cat-cursor
+./build.sh
+```
 
-![Voltpaw, Emberfox, Frostbun, Bouldor, Duskclaw and Novahound](docs/heroes.png)
+This puts **Cat Cursor** in `~/Applications` and replaces the copy that is there. With `./build.sh --no-install` you only get `build/Cat-Cursor.zip`.
 
-Move fast or click to see their powers: lightning, fire, ice, earthquakes, shadow smoke and stars. They're at the end of the **Styles** row. You can also give a cape, a hero suit or a power to your own characters.
+With Swift 6.4.2 the build stops at line 140 of `Sources/Studio.swift`, which takes the compiler too long. The original has the same problem.
 
-[Watch them in action](https://www.youtube.com/shorts/15-0VEQwVsY)
+### Windows
 
-## Your language
+You need Windows 10 or 11 and the .NET SDK.
 
-![The language picker, where every language has its own meow](docs/languages.png)
+```sh
+git clone -b livelier https://github.com/XSGZLS711/cat-cursor.git
+cd cat-cursor
+dotnet build windows
+```
 
-English, 简体中文, Français, 日本語 and Español. The app follows your computer, and the speech bubble at the top of its window changes it.
+Or sign in to GitHub and download `windows` at the bottom of [this test run](https://github.com/XSGZLS711/cat-cursor/actions/runs/52285733206). It has a finished `Cat Cursor.exe`, and GitHub keeps it until 28 March 2027.
 
-Yours isn't there? Click the speech bubble, then **Create a language…**. You get a small text file to translate, and **Add a language…** puts it in the app right away. To share it with everyone, see [how to translate](Languages/README.md).
+## Using it
 
-## Make your own
+- **Turn the cat on or off:** Control-Option-Command-C on a Mac, Control-Alt-Shift-C on Windows, or the app's icon in the menu bar or next to the clock. Quitting brings your normal arrow back.
+- **Pick a character:** 12 to start with, and 6 superheroes on the Mac.
+- **Make your own:** change the colours, pattern, eyes, ears, tail and accessories, or use an emoji or a picture.
+- **Toys:** leave the mouse alone for a few seconds and the cat starts to play.
+- **Sound:** turn it on or off in the icon's menu, or set the volume in the **Cursor** tab.
+- **Languages:** English, 简体中文, Français, 日本語 and Español. You can [add yours](Languages/README.md).
 
-Change the colours, pattern, eyes, ears, tail and accessories, use any emoji or your own picture, or press **Surprise me**. The app's icons change to match.
+The app asks for no permissions and never goes online. The [original's page](https://github.com/brocketdesign/cat-cursor#readme) shows all of this in pictures.
 
-The settings come in two designs, red yarn and golden cat parts. Switch between them at the top of the window.
+## Branches
 
-![The settings in both designs](docs/make-your-own.png)
+| Branch | What's in it | Pull request to the original |
+|---|---|---|
+| [`main`](https://github.com/XSGZLS711/cat-cursor/tree/main) | the original's code and this page | |
+| [`quicker`](https://github.com/XSGZLS711/cat-cursor/tree/quicker) | faster clicks and less work for the graphics chip, with the old look | [#81](https://github.com/brocketdesign/cat-cursor/pull/81) |
+| [`livelier`](https://github.com/XSGZLS711/cat-cursor/tree/livelier) | `quicker`, plus the new body and moves | [#87](https://github.com/brocketdesign/cat-cursor/pull/87) |
+| [`windows`](https://github.com/XSGZLS711/cat-cursor/tree/windows) | a copy that starts the Windows tests | |
+| [`pr-images`](https://github.com/XSGZLS711/cat-cursor/tree/pr-images) | the pictures on this page and in the pull requests | |
 
-## Build it yourself
+## Where things are
 
-`./build.sh` builds the app, zips it and installs it in `~/Applications`. It needs Xcode's command line tools and nothing else.
+The Mac app is in `Sources/` (Swift) and the Windows app in `windows/` (C#). Most files have the same name in both. These are the main ones in `livelier`:
 
 | File | What's in it |
 |---|---|
-| `Pose.swift` | The moves |
-| `Rig.swift` | The bones |
-| `Renderer.swift` | The GPU drawing |
-| `Follower.swift` | Reactions to the mouse |
-| `Style.swift` | The built-in characters |
-| `Powers.swift` | The superheroes' powers |
-| `Toys.swift` | The toys, and how they are played with |
-| `Play.swift` | The two designs of the settings, and the Mac menu |
-| `Lang.swift` | Languages, with one file each in `Languages/` |
+| `Moves` | the moves, as tables of poses |
+| `Pose` | the joints, and how they go from one move to the next |
+| `Rig` | the bones and the thin lines |
+| `Renderer` | the GPU drawing |
+| `Follower` | how the cat follows the mouse |
+| `Style` | the built-in characters |
+| `Toys` | the toys |
+| `SelfTest` | the checks |
 
-The Windows version is in `windows/` (C#, no extra packages). `dotnet build windows` makes it on a Windows PC, and GitHub builds and tests every change.
+To run the checks on a Mac without moving your pointer:
 
-On a Mac, your own styles are saved in `~/Library/Application Support/Cat Cursor/styles.json`. `CATCURSOR_DIR=$(mktemp -d) "build/Cat Cursor.app/Contents/MacOS/CatCursor" --logictest` runs the checks without moving your pointer. `promo/` draws the video and pictures, and `promo/sound.py` makes every sound and the music.
+```sh
+CATCURSOR_DIR=$(mktemp -d) "build/Cat Cursor.app/Contents/MacOS/CatCursor" --logictest
+```
 
-Inspired by the "Cat cursor" concept by [bitan paul (@bitan_builds)](https://x.com/bitan_builds/status/2136065279038029899). All code and drawings here were made from scratch.
+The checks of `livelier` pass on an M4 MacBook Air (153) and on GitHub's Windows machines (173). It has not been tried yet on a real Windows PC, an Intel Mac, a Mac with a separate graphics card or a 120 Hz screen.
+
+## Credits
+
+- The app is by [brocketdesign](https://github.com/brocketdesign/cat-cursor) and the people who helped there.
+- The idea comes from the "Cat cursor" concept by [bitan paul (@bitan_builds)](https://x.com/bitan_builds/status/2136065279038029899). For the new body and moves in this fork, shapes, poses and timings were measured frame by frame in its public demo. No code or artwork from it is used. Its author has not agreed to this fork or been part of it.
