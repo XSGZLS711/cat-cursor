@@ -10,6 +10,7 @@ private final class FXLayer: CALayer {
 final class CatView: NSView {
     private let metal = CAMetalLayer(), sticker = CALayer(), stickerShadow = CAShapeLayer(), fx = FXLayer()
     private var fxShown = false
+    private let free = DispatchSemaphore(value: 1)      // taken while a picture is being drawn
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -34,10 +35,10 @@ final class CatView: NSView {
         guard bounds.width > 4 else { return }
         CATransaction.begin(); CATransaction.setDisableActions(true); defer { CATransaction.commit() }
         arrange()
-        let f = buildRig(a.pose, style: s, heading: a.heading + a.spin, eyes: a.eyes, spinner: a.act == .loading ? frac(a.time * 1.1) : -1, time: a.time, wind: a.wind)
+        let f = buildRig(a.pose, style: s, heading: a.heading + a.spin, eyes: a.eyes, spinner: a.act == .loading ? frac(a.time * 1.25) : -1, time: a.time, wind: a.wind)
         let pic = s.animal == .picture
         metal.isHidden = pic; sticker.isHidden = !pic; stickerShadow.isHidden = !pic
-        if pic { drawSticker(a, s) } else { Renderer.shared.draw(f, in: metal) }
+        if pic { drawSticker(a, s) } else { Renderer.shared.draw(f, in: metal, free) }
         let want = Effects.active(a) || (bones && !pic)
         if want { fx.paint = { Effects.draw($0, a, f, s, bones: bones && !pic) }; fx.setNeedsDisplay(); fx.displayIfNeeded() }
         else if fxShown { fx.paint = nil; fx.setNeedsDisplay(); fx.displayIfNeeded() }
@@ -54,7 +55,7 @@ final class CatView: NSView {
         case .walk, .drag: y = abs(sin(w)) * 9; rot = sin(w) * 0.12; sy = 1 + sin(w * 2) * 0.05; sx = 2 - sy
         case .run: y = abs(sin(w)) * 16; rot = left * 0.2 + sin(w) * 0.08; sy = 1 + abs(sin(w)) * 0.1; sx = 2 - sy
         case .leftPaw, .rightPaw, .bothPaws: let k = t < 0.03 ? t / 0.03 : max(0, 1 - (t - 0.03) / 0.3); sy = 1 - 0.25 * k; sx = 1 + 0.2 * k; rot = left * 0.18 * k
-        case .fall: rot = t < 0.8 ? t / 0.8 * 4 * .pi : .pi * 0.5 * left * min(1, max(0, (2.6 - t) * 3)); y = t < 0.8 ? 8 : 0
+        case .fall: rot = t < 1.35 ? t / 1.35 * 6 * .pi : .pi * 0.5 * left * min(1, max(0, (3.4 - t) * 3)); y = t < 1.35 ? 8 : 0
         case .purr: rot = sin(T * 12) * 0.12; x = sin(T * 40) * 0.8
         case .roll: rot = CGFloat(a.rollAngle) * left
         case .sleep: let k = min(1, t * 2); sy = 1 - 0.28 * k + sin(T * 1.6) * 0.03; sx = 1 + 0.14 * k

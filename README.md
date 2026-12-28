@@ -75,7 +75,8 @@ The settings come in two designs, red yarn and golden cat parts. Switch between 
 
 | File | What's in it |
 |---|---|
-| `Pose.swift` | The moves |
+| `Moves.swift` | The moves, written down as tables |
+| `Pose.swift` | The joints, and how they go from one move to the next |
 | `Rig.swift` | The bones |
 | `Renderer.swift` | The GPU drawing |
 | `Follower.swift` | Reactions to the mouse |

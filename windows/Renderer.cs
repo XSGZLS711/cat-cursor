@@ -40,10 +40,10 @@ sealed unsafe class Renderer
     [StructLayout(LayoutKind.Sequential)] struct Mapped { public IntPtr data; public int row, depth; }
     [StructLayout(LayoutKind.Sequential)] struct Viewport { public float x, y, w, h, min, max; }
 
-    // The picture is drawn in squares. Each has its share of the list: where it starts, where the bones end that are near it, and where those end whose shadow falls on it. The shader has room for this many.
-    const int Bones = 100, Entries = 8192, Squares = 400;
-    [StructLayout(LayoutKind.Sequential)] struct Tile { public V4 box; public uint from, near, to, none; }
-    readonly uint[] list = new uint[Entries]; readonly Tile[] tiles = new Tile[Squares]; readonly V3[] near = new V3[Bones], cast = new V3[Bones], row = new V3[2 * Bones];
+    // The picture is drawn in squares. Each has its share of the list: where it starts, where the bones end that are near it, where those end whose shadow falls on it, and where the thin lines end that cross it. The shader has room for this many.
+    const int Bones = 160, Points = 320, Entries = 8192, Squares = 400;
+    [StructLayout(LayoutKind.Sequential)] struct Tile { public V4 box; public uint from, near, cast, to; }
+    readonly uint[] list = new uint[Entries]; readonly Tile[] tiles = new Tile[Squares]; readonly V4[] cast = new V4[Bones]; readonly V3[] row = new V3[2 * Bones + Points];
 
     [DllImport("d3d11.dll")] static extern int D3D11CreateDevice(IntPtr adapter, int type, IntPtr sw, uint flags, IntPtr levels, uint nLevels, uint sdk, out IntPtr dev, out int level, out IntPtr ctx);
     [DllImport("d3dcompiler_47.dll")] static extern int D3DCompile(byte[] src, IntPtr n, string name, IntPtr defines, IntPtr include, string entry, string target, uint f1, uint f2, out IntPtr code, out IntPtr errors);
@@ -63,7 +63,7 @@ sealed unsafe class Renderer
         Ok(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr, IntPtr, IntPtr*, int>)Fn(dev, 12))(dev, Ptr(a), Size(a), IntPtr.Zero, &s), "Vertex shader"); vs = s;
         Ok(((delegate* unmanaged[Stdcall]<IntPtr, IntPtr, IntPtr, IntPtr, IntPtr*, int>)Fn(dev, 15))(dev, Ptr(b), Size(b), IntPtr.Zero, &s), "Pixel shader"); ps = s;
         Release(ref a); Release(ref b);
-        cbU = Buffer(sizeof(Uniforms)); cbP = Buffer(sizeof(Prim) * Bones); cbL = Buffer(sizeof(uint) * Entries); cbT = Buffer(sizeof(Tile) * Squares);
+        cbU = Buffer(sizeof(Uniforms)); cbP = Buffer((sizeof(Prim) + sizeof(V4)) * Bones + sizeof(V4) * Points); cbL = Buffer(sizeof(uint) * Entries); cbT = Buffer(sizeof(Tile) * Squares);
     }
     void Reset()        // the graphics driver was updated or crashed: start over
     {
@@ -111,53 +111,53 @@ sealed unsafe class Renderer
             if (!Try(f, to, scale, ox, oy)) { Reset(); if (!Try(f, to, scale, ox, oy)) throw new InvalidOperationException("The graphics driver stopped responding"); }
         }
     }
-    /// Lists what matters in each square: first the bones near it, then those whose shadow falls on it. A square without any is left out, so most of the picture costs nothing. Gives the number of squares, or -1 if there is no room for all of them.
-    int Cut(Prim* pr, int n, ref Uniforms u, float w, float h, float side)
+    /// Lists what matters in each square: first the bones near it, then those whose shadow falls on it, and the thin lines that cross it. A square without any is left out, so most of the picture costs nothing. Gives the number of squares, or -1 if there is no room for them.
+    int Cut(Prim* pr, V4* about, int n, V4* line, int points, ref Uniforms u, float w, float h, float side)
     {
-        const float up = 2.1f; float scale = u.view.x, pixel = 1.5f / scale, melt = 0;       // the shader measures shadows with heights 2.1 times as large
-        for (int i = 0; i < n; i++) melt = Math.Max(melt, pr[i].up.w);
-        float reach = melt + u.p1.y + 3.5f + pixel;                            // how far bones melt into each other, the outline and the glow around it
-        // A circle around a bone, as wide as it can change the picture, or around its shadow.
-        V3 Around(float ax, float ay, float bx, float by, float more) => new V3((ax + bx) / 2, (ay + by) / 2, (float)Math.Sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)) / 2 + more);
-        for (int i = 0; i < n; i++)
+        const float up = 2.669f; float scale = u.view.x, pixel = 1.5f / scale, reach = Math.Max(u.p1.y + (u.fur.x + u.fur.y + u.fur.z > 0.45f ? 9.5f : 6), 8);      // the outline, what melts into it, and the glow around a light coat
+        for (int i = 0; i < n; i++)                                            // where a bone is and how far it reaches; the same for its shadow, in units of the ground, where up is 2.669 times as far
         {
-            var q = pr[i]; float thick = Math.Max(q.a.w, q.b.w);
-            near[i] = Around(q.a.x, q.a.y, q.b.x, q.b.y, thick + reach);
-            cast[i] = Around(q.sh.x, q.sh.y * up, q.sh.z, q.sh.w * up, thick * 0.85f + 15 + up * pixel);
+            var q = pr[i]; float thick = Math.Max(q.a.w, q.b.w), dx = q.b.x - q.a.x, dy = q.b.y - q.a.y;
+            about[i] = new V4((q.a.x + q.b.x) / 2, (q.a.y + q.b.y) / 2, ((float)Math.Sqrt(dx * dx + dy * dy) / 2 + thick) / Math.Min(1, Math.Min(q.low.z, q.low.w)) + reach + pixel, 0);
+            float ha = Math.Max(q.low.x, 0), hb = Math.Max(q.low.y, 0), sa = 3.2f + 0.129f * ha, sb = 3.2f + 0.129f * hb, ax = q.a.x + 0.9f * sa, ay = (q.a.y - 0.9272f * ha) * up, bx = q.b.x + 0.9f * sb, by = (q.b.y - 0.9272f * hb) * up;
+            cast[i] = new V4((ax + bx) / 2, (ay + by) / 2, (float)Math.Sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)) / 2 + thick + Math.Max(sa, sb) + up * pixel, 0);
         }
         int found = 0, used = 0, count = 0;
         // What reaches a row of squares, and how far to the left and the right it does.
-        void Reached(V3[] all, float low, float high)
-        {
-            for (int i = 0; i < n; i++) { var q = all[i]; float off = Math.Max(Math.Max(low - q.y, q.y - high), 0); if (off < q.z) row[found++] = new V3(i, q.x, (float)Math.Sqrt(q.z * q.z - off * off)); }
-        }
+        void Reached(int i, V4 q, float low, float high) { float off = Math.Max(Math.Max(low - q.y, q.y - high), 0); if (off < q.z) row[found++] = new V3(i, q.x, (float)Math.Sqrt(q.z * q.z - off * off)); }
         for (int j = 0; j * side * scale < h; j++)
         {
-            float y = j * side; found = 0; Reached(near, y, y + side); int bones = found; Reached(cast, y * up, (y + side) * up);
+            float y = j * side; found = 0; for (int i = 0; i < n; i++) Reached(i, about[i], y, y + side);
+            int near = found; for (int i = 0; i < n; i++) Reached(i, cast[i], y * up, (y + side) * up);
+            int shadows = found; for (int i = 0; i < points; i++) if (line[i].w > 0)            // a line from each point to the next
+            {
+                V4 a = line[i], b = line[i + 1]; float dx = b.x - a.x, dy = b.y - a.y; Reached(i, new V4((a.x + b.x) / 2, (a.y + b.y) / 2, (float)Math.Sqrt(dx * dx + dy * dy) / 2 + Math.Max(a.z, b.z) + pixel, 0), y, y + side);
+            }
             for (int i = 0; found > 0 && i * side * scale < w; i++)
             {
-                float x = i * side; int from = used, close = used; if (used + found > Entries) return -1;
-                for (int k = 0; k < found; k++) if (row[k].y + row[k].z > x && row[k].y - row[k].z < x + side) { list[used++] = (uint)row[k].x; if (k < bones) close = used; }
+                float x = i * side; int from = used, bones = used, all = used; if (used + found > Entries) return -1;
+                for (int k = 0; k < found; k++) if (row[k].y + row[k].z > x && row[k].y - row[k].z < x + side) { list[used++] = (uint)row[k].x; if (k < near) bones = used; if (k < shadows) all = used; }
                 if (used == from) continue; if (count == Squares) return -1;
-                tiles[count++] = new Tile { box = new V4(i * side * scale / w * 2 - 1, j * side * scale / h * 2 - 1, (i + 1) * side * scale / w * 2 - 1, (j + 1) * side * scale / h * 2 - 1), from = (uint)from, near = (uint)close, to = (uint)used };
+                tiles[count++] = new Tile { box = new V4(i * side * scale / w * 2 - 1, j * side * scale / h * 2 - 1, (i + 1) * side * scale / w * 2 - 1, (j + 1) * side * scale / h * 2 - 1), from = (uint)from, near = (uint)bones, cast = (uint)all, to = (uint)used };
             }
         }
         return count;
     }
     bool Try(RigFrame f, Surface to, float scale, float ox, float oy)
     {
-        var u = f.u; int n = Math.Min(Bones, f.prims.Count);
-        u.view.x = scale; u.view.y = to.h; u.view.z = n; u.headC.x -= ox; u.headC.y -= oy;
-        Prim* pr = stackalloc Prim[Bones];
+        var u = f.u; int n = Math.Min(Bones, f.prims.Count), points = Math.Min(Points, f.lines.Count);
+        u.view.x = scale; u.view.y = to.h; u.view.z = n; u.headC.x -= ox; u.headC.y -= oy; u.eyes.x -= ox; u.eyes.y -= oy; u.skull.x -= ox; u.skull.y -= oy;
+        byte* bones = stackalloc byte[(sizeof(Prim) + sizeof(V4)) * Bones + sizeof(V4) * Points]; var pr = (Prim*)bones; var about = (V4*)(pr + Bones); var line = about + Bones;
         for (int i = 0; i < n; i++)
         {
             var q = f.prims[i];
-            q.a.x -= ox; q.a.y -= oy; q.b.x -= ox; q.b.y -= oy; q.sh.x -= ox; q.sh.y -= oy; q.sh.z -= ox; q.sh.w -= oy; pr[i] = q;
+            q.a.x -= ox; q.a.y -= oy; q.b.x -= ox; q.b.y -= oy; pr[i] = q;
         }
-        int squares = -1; for (float side = 12; squares < 0; side *= 1.5f) squares = Cut(pr, n, ref u, to.w, to.h, side);
+        for (int i = 0; i < points; i++) { var q = f.lines[i]; q.x -= ox; q.y -= oy; if (i == points - 1) q.w = 0; line[i] = q; }
+        int squares = -1; for (float side = 12; squares < 0; side *= 1.5f) squares = Cut(pr, about, n, line, points, ref u, to.w, to.h, side);
         Target t; try { t = For(to.w, to.h); } catch (InvalidOperationException) { return false; }
         var update = (delegate* unmanaged[Stdcall]<IntPtr, IntPtr, uint, IntPtr, void*, uint, uint, void>)Fn(ctx, 48);
-        update(ctx, cbU, 0, IntPtr.Zero, &u, 0, 0); update(ctx, cbP, 0, IntPtr.Zero, pr, 0, 0); fixed (uint* p = list) update(ctx, cbL, 0, IntPtr.Zero, p, 0, 0); fixed (Tile* p = tiles) update(ctx, cbT, 0, IntPtr.Zero, p, 0, 0);
+        update(ctx, cbU, 0, IntPtr.Zero, &u, 0, 0); update(ctx, cbP, 0, IntPtr.Zero, bones, 0, 0); fixed (uint* p = list) update(ctx, cbL, 0, IntPtr.Zero, p, 0, 0); fixed (Tile* p = tiles) update(ctx, cbT, 0, IntPtr.Zero, p, 0, 0);
         IntPtr rtv = t.rtv; IntPtr* cbs = stackalloc IntPtr[4]; cbs[0] = cbU; cbs[1] = cbP; cbs[2] = cbL; cbs[3] = cbT; float* clear = stackalloc float[] { 0, 0, 0, 0 };
         var v = new Viewport { w = to.w, h = to.h, max = 1 };
         ((delegate* unmanaged[Stdcall]<IntPtr, uint, IntPtr*, IntPtr, void>)Fn(ctx, 33))(ctx, 1, &rtv, IntPtr.Zero);

@@ -14,23 +14,39 @@ enum SelfTest {
         func fresh() -> Follower { let f = Follower(); f.size = 0.72; f.jump(to: CGPoint(x: 500, y: 500)); _ = run(1.5, f) { _, _ in at(500, 500) }; return f }
 
         var f = fresh(); check("settles to idle", f.anim.act == .idle, f.anim.act.rawValue)
-        let paw = projectGround(cos(f.anim.heading) * 33, sin(f.anim.heading) * 33)
-        check("paws rest on the pointer", hypot(f.pos.x + CGFloat(paw.x) * 0.72 - 500, f.pos.y + CGFloat(paw.y) * 0.72 - 501) < 2)
+        let paw = Follower.paw(f.anim.heading, 0.72)
+        check("paws rest on the pointer", hypot(f.pos.x + paw.x - 500, f.pos.y + paw.y - 501) < 2)
         for (n, x, y) in [("right", 900.0, 500.0), ("left", 100, 500), ("up", 500, 900), ("down", 500, 100)] {
             f = fresh(); let s = run(0.6, f) { _, _ in at(x, y) }
             check("runs \(n)", s.contains(.run)); check("catches up \(n)", hypot(f.pos.x - x, f.pos.y - y) < 45, "gap \(Int(f.gap))")
         }
         for (n, a) in [("right", Float(0)), ("left", .pi), ("up", .pi / 2), ("down", -.pi / 2)] { for v in [60.0, 150, 400] {
-            f = fresh(); _ = run(1, f) { t, _ in at(500 + CGFloat(cos(a)) * v * t, 500 + CGFloat(sin(a)) * v * t) }
+            f = fresh(); _ = run(v < 100 ? 2 : 1, f) { t, _ in at(500 + CGFloat(cos(a)) * v * t, 500 + CGFloat(sin(a)) * v * t) }
             check("faces \(n) when going \(n) at \(Int(v))", abs(wrapAngle(f.anim.heading - a)) < 0.3, "\(f.anim.heading)")
         } }
+        f = fresh(); var late: CGFloat = 0, rear: Float = -1
+        for i in 1...40 { let x = 500 - CGFloat(i) * 15; f.step(1 / 60, at(x, 500)); let q = Follower.paw(f.anim.heading, 0.72); if i > 15 { late = max(late, hypot(f.pos.x + q.x - x, f.pos.y + q.y - 501)) } }
+        check("its paws keep up with a fast pointer", late < 25, "\(late)")
+        for i in 1...40 { f.step(1 / 60, at(-100 + CGFloat(i) * 15, 500)); rear = max(rear, sin(f.anim.heading)) }
+        check("turns about with its face in view", rear < 0.35 && abs(f.anim.heading) < 0.8, "\(rear) \(f.anim.heading)")
         f = fresh(); var worst: Float = 0; _ = run(20, f) { t, i in   // frantic use: the springs must never fly apart
             var m = at(500 + 380 * CGFloat(sin(t * 3.1) * cos(t * 1.7)), 500 + 300 * CGFloat(sin(t * 2.3))); m.leftClicks = i % 47 == 0 ? 1 : 0; m.scroll = i % 200 < 30 ? 6 : 0
             let p = f.anim.pose; worst = max(worst, simd_length(p.head), simd_length(p.hip), simd_length(p.chest), simd_length(p.fl)); if worst.isNaN { worst = 999 }; return m }
         check("body holds together", worst < 95, "\(worst)")
         f = fresh(); for _ in 0..<40 { var m = at(900, 500); m.leftClicks = 1; f.step(0.5, m) }
         check("survives a slow computer", simd_length(f.anim.pose.head) < 95)
+        var stray: CGFloat = 0          // the pointer moves before the first picture of the cat
+        for far in [80.0, 120, 160] { for turn in stride(from: 0.0, to: 360, by: 15) {
+            f = Follower(); f.size = 0.72; f.jump(to: CGPoint(x: 500, y: 500)); let p = at(500 + far * cos(turn * .pi / 180), 500 + far * sin(turn * .pi / 180)); _ = run(4, f) { _, _ in p }
+            let q = Follower.paw(f.anim.heading, 0.72); stray = max(stray, hypot(f.pos.x + q.x - p.p.x, f.pos.y + q.y - p.p.y - 1))
+        } }
+        check("gets to a pointer that moved off at once", stray < 2, "\(stray)")
         f = fresh(); check("slow move walks", run(1, f) { t, _ in at(500 + 90 * t, 500) }.contains(.walk))
+        for v in [15.0, 25] {       // the pointer comes back slowly: the cat turns round, it does not walk backwards
+            f = fresh(); _ = run(0.4, f) { t, _ in at(500 - 300 * t, 500) }
+            let sat = run(8, f) { t, _ in at(380 + v * t, 500) }.contains(.sit)
+            check("turns round for a pointer that creeps back at \(Int(v))", cos(f.anim.heading) > 0.5 && !sat, "\(f.anim.heading)")
+        }
         // Clicks are answered when they are reported. The late count of macOS adds only those that were not.
         var c = Clicks([7, 0, 0]); c.hear(0); let first = c.take([7, 0, 0], 0.1), repeated = c.take([8, 0, 0], 0.4), missed = c.take([8, 1, 0], 0.1)
         c.hear(2); c.hear(2); _ = c.take([8, 1, 0], 0.1); _ = c.take([8, 1, 0], 1.1); let after = c.take([8, 1, 1], 0.1)
@@ -38,13 +54,13 @@ enum SelfTest {
         c = Clicks([7, 0, 0]); let ahead = c.take([8, 0, 0], 0.01); c.hear(0); let same = c.take([8, 0, 0], 0.01); c.hear(0); let next = c.take([9, 0, 0], 0.01)
         check("a click that is counted before it is reported is still one click", ahead == [1, 0, 0] && same == [0, 0, 0] && next == [1, 0, 0], "\(ahead) \(same) \(next)")
         f = fresh(); check("left click", run(0.1, f) { _, i in var m = at(500, 500); m.leftClicks = i == 2 ? 1 : 0; return m }.contains(.leftPaw))
-        check("the paw lands right after the click", simd_length(f.anim.pose.fl - V3(32, 4, 5)) < 5, "\(f.anim.pose.fl)")
-        f = fresh(); var slip: Float = 0; for i in 0..<40 { var m = at(500, 500); m.left = true; m.leftClicks = i == 0 ? 1 : 0; f.step(0.05, m); if i > 2 { slip = max(slip, simd_length(f.anim.pose.fl - V3(32, 4, 5))) } }
+        check("the paw lands right after the click", simd_length(f.anim.pose.fl - V3(45, 5, 5)) < 5, "\(f.anim.pose.fl)")
+        f = fresh(); var slip: Float = 0; for i in 0..<40 { var m = at(500, 500); m.left = true; m.leftClicks = i == 0 ? 1 : 0; f.step(0.05, m); if i > 2 { slip = max(slip, simd_length(f.anim.pose.fl - V3(45, 5, 5))) } }
         check("a held paw stays on the pointer, also on a slow computer", slip < 5, "\(slip)")
         f = fresh(); check("right click", run(0.1, f) { _, i in var m = at(500, 500); m.rightClicks = i == 2 ? 1 : 0; return m }.contains(.rightPaw))
         f = fresh(); check("middle click", run(0.1, f) { _, i in var m = at(500, 500); m.otherClicks = i == 2 ? 1 : 0; return m }.contains(.bothPaws))
         f = fresh(); check("drag", run(0.5, f) { t, i in var m = at(500 + 100 * t, 500); m.left = true; m.leftClicks = i == 0 ? 1 : 0; return m }.contains(.drag))
-        _ = run(1, f) { _, _ in at(550, 500) }; check("drag ends", f.anim.act == .idle, f.anim.act.rawValue)
+        _ = run(2, f) { _, _ in at(550, 500) }; check("drag ends", f.anim.act == .idle, f.anim.act.rawValue)
         f = fresh(); check("scroll rolls", run(0.4, f) { _, _ in var m = at(500, 500); m.scroll = 4; return m }.contains(.roll))
         _ = run(1, f) { _, _ in at(500, 500) }; check("roll ends", f.anim.act == .idle, f.anim.act.rawValue)
         f = fresh(); check("volume talks", run(0.1, f) { _, i in var m = at(500, 500); m.volume = i == 1 ? 0.5 : nil; return m }.contains(.meow))
@@ -65,7 +81,11 @@ enum SelfTest {
         }
         f = fresh(); s = run(60, f) { _, _ in at(500, 500) }; check("sits, then sleeps", s.contains(.sit) && f.anim.act == .sleep)
         check("wakes", run(0.3, f) { _, _ in at(530, 500) }.contains(.wake))
+        _ = run(1.5, f) { t, _ in at(530 + 40 * t, 500) }; check("a slow mouse cuts waking up short", f.anim.act == .walk, f.anim.act.rawValue)
         f = fresh(); f.allowSleep = false; check("no nap when off", !run(60, f) { _, _ in at(500, 500) }.contains(.sleep))
+        for act in [Act.sit, .sleep, .stretch] {      // fewer pictures a second only once it is still
+            let a = Animator(); a.play(act); a.step(1 / 60); let early = a.calm; for _ in 0..<150 { a.step(1 / 60) }; check("\(act.rawValue) is drawn at the full rate until it is still", !early && a.calm == (act != .stretch))
+        }
         func left(_ toy: Plaything) -> Follower { let f = fresh(); f.toy = toy; return f }
         f = left(.yarn); check("does not play too soon", !run(8, f) { _, _ in at(500, 500) }.contains(.play)); s = run(40, f) { _, _ in at(500, 500) }
         check("plays when left alone, with breaks", s.contains(.play) && s.contains(.sit) && !s.contains(.sleep)); _ = run(40, f) { _, _ in at(500, 500) }; check("sleeps after playing", f.anim.act == .sleep)
@@ -86,8 +106,13 @@ enum SelfTest {
         check("moving and resting are silent", cues(60) { t, _ in at(500 + min(400, 300 * t), 500) }.isEmpty)
         let broken = Sounds.shared.broken(); check("every sound file plays", broken.isEmpty, broken.joined(separator: " "))
         for _ in 0..<200 { let r = Style.random(); if (try? JSONDecoder().decode(Style.self, from: JSONEncoder().encode(r))) != r { check("style round trip", false) } }
-        f = fresh(); _ = run(0.6, f) { _, _ in at(900, 500) }; _ = run(1.5, f) { _, _ in at(900, 500) }
-        check("turns back to face you", abs(wrapAngle(f.anim.heading + 0.8)) < 0.1, "\(f.anim.heading)")
+        for (n, x, y) in [("right", 900.0, 500.0), ("left", 100, 500), ("up", 500, 900), ("down", 500, 100)] {
+            f = fresh(); _ = run(2.6, f) { _, _ in at(x, y) }; check("turns to face you after going \(n)", abs(wrapAngle(f.anim.heading - Follower.home)) < 0.25, "\(f.anim.heading)")
+        }
+        for wait in [0.8, 0.9, 1.0, 1.1] {
+            f = fresh(); _ = run(wait, f) { t, _ in at(500 + 150 * CGFloat(sin(t * 2 * .pi * 4)), 500) }; let p = f.pos; for _ in 0..<150 where f.anim.act != .fall || f.anim.t < 2 { f.step(1 / 60, at(p.x, p.y)) }
+            check("falls with its head to the left", f.anim.act == .fall && abs(wrapAngle(f.anim.heading + 2.36)) < 0.05, "\(f.anim.act.rawValue) \(f.anim.heading)")
+        }
         if ProcessInfo.processInfo.environment["CATCURSOR_DIR"] != nil {
             let q = Model(), was = (q.sounds, q.soundVolume); q.sounds = false; q.soundVolume = 0.3
             check("sound settings are remembered", { let r = Model(); return !r.sounds && r.soundVolume == 0.3 }()); (q.sounds, q.soundVolume) = was
