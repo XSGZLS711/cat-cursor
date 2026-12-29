@@ -16,11 +16,12 @@ In every picture here, "Before" is the original and "After" is this fork.
 - **Body:** the head is rounder, the ears are smooth, the legs are in one piece with the body and the tail is thinner.
 - **Moves:** the cat curls up to sleep, stretches low, lands on its back when it falls and rolls up into a ball.
 - **Following:** a small move of the pointer turns the cat only a little, and it looks where the pointer is going.
-- **Clicks:** the paw sets off at once instead of being lifted first.
+- **Clicks:** the paw goes up and comes down hard, whichever way the cat is facing. On the Mac the cat also hears a click at once. With macOS 27 the original can take up to half a second to notice one.
 
 | On an M4 MacBook Air | Original | This fork |
 |---|---|---|
-| From a click to the paw on the pointer | 117 ms | 50 ms |
+| From when it notices a click to the paw on the pointer | 117 ms | 83 ms |
+| How late it notices a click, with macOS 27 | up to 500 ms, mostly about 190 ms | about 2 ms |
 | Graphics chip, for each picture | 1.7 to 2.5 ms | 0.7 to 1.1 ms |
 | Processor, for each picture | 0.2 ms | 0.8 to 1.5 ms |
 
@@ -39,7 +40,7 @@ All the characters have the new body and keep their colours, markings and costum
 
 ![Eight moments of a roll, before and after](https://raw.githubusercontent.com/XSGZLS711/cat-cursor/pr-images/look-3-roll.png)
 
-![The eight frames after a click, before and after](https://raw.githubusercontent.com/XSGZLS711/cat-cursor/pr-images/1-click.png)
+![The frames after a click, before and after](https://raw.githubusercontent.com/XSGZLS711/cat-cursor/pr-images/look-6-tap.png)
 
 </details>
 
@@ -71,7 +72,7 @@ cd cat-cursor
 dotnet build windows
 ```
 
-Or sign in to GitHub and download `windows` at the bottom of [this test run](https://github.com/XSGZLS711/cat-cursor/actions/runs/52285733206). It has a finished `Cat Cursor.exe`, and GitHub keeps it until 28 March 2027.
+Or sign in to GitHub and download `windows` at the bottom of [this test run](https://github.com/XSGZLS711/cat-cursor/actions/runs/52452136014). It has a finished `Cat Cursor.exe`, and GitHub keeps it until 29 March 2027.
 
 ## Using it
 
@@ -89,8 +90,8 @@ The app asks for no permissions and never goes online. The [original's page](htt
 | Branch | What's in it | Pull request to the original |
 |---|---|---|
 | [`main`](https://github.com/XSGZLS711/cat-cursor/tree/main) | the original's code and this page | |
-| [`quicker`](https://github.com/XSGZLS711/cat-cursor/tree/quicker) | faster clicks and less work for the graphics chip, with the old look | [#81](https://github.com/brocketdesign/cat-cursor/pull/81) |
-| [`livelier`](https://github.com/XSGZLS711/cat-cursor/tree/livelier) | `quicker`, plus the new body and moves | [#87](https://github.com/brocketdesign/cat-cursor/pull/87) |
+| [`quicker`](https://github.com/XSGZLS711/cat-cursor/tree/quicker) | a paw that lands 50 ms after a click without being lifted, and less work for the graphics chip, with the old look | [#81](https://github.com/brocketdesign/cat-cursor/pull/81) |
+| [`livelier`](https://github.com/XSGZLS711/cat-cursor/tree/livelier) | `quicker`, plus the new body and moves, the new tap, and clicks that are heard at once | [#87](https://github.com/brocketdesign/cat-cursor/pull/87) |
 | [`windows`](https://github.com/XSGZLS711/cat-cursor/tree/windows) | a copy that starts the Windows tests | |
 | [`pr-images`](https://github.com/XSGZLS711/cat-cursor/tree/pr-images) | the pictures on this page and in the pull requests | |
 
@@ -115,7 +116,7 @@ To run the checks on a Mac without moving your pointer:
 CATCURSOR_DIR=$(mktemp -d) "build/Cat Cursor.app/Contents/MacOS/CatCursor" --logictest
 ```
 
-The checks of `livelier` pass on an M4 MacBook Air (153) and on GitHub's Windows machines (173). It has not been tried yet on a real Windows PC, an Intel Mac, a Mac with a separate graphics card or a 120 Hz screen.
+The checks of `livelier` pass on an M4 MacBook Air (210) and on GitHub's Windows machines (228). It has not been tried yet on a real Windows PC, an Intel Mac, a Mac with a separate graphics card or a 120 Hz screen.
 
 ## Credits
 

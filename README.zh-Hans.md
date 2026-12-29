@@ -16,11 +16,12 @@
 - **身形：** 头更圆，耳朵边缘平滑，腿和身体连成一体，尾巴更细。
 - **动作：** 睡觉会蜷起来，伸懒腰会压得很低，摔倒后仰面躺下，打滚时缩成一个球。
 - **跟随：** 指针小幅移动时，小猫只稍微转一点；头会看向指针要去的地方。
-- **点击：** 爪子立刻伸出去，不再先抬起来。
+- **点击：** 小猫朝着哪边就在哪边抬爪、用力拍下，不用先转身。Mac 上也能立刻听到点击；在 macOS 27 上，原项目最多要晚半秒才发现你点了。
 
 | 在 M4 MacBook Air 上 | 原项目 | 这个 fork |
 |---|---|---|
-| 从点击到爪子落在指针上 | 117 毫秒 | 50 毫秒 |
+| 从发现点击到爪子落在指针上 | 117 毫秒 | 83 毫秒 |
+| 发现点击晚多久（macOS 27） | 最多 500 毫秒，一般约 190 毫秒 | 约 2 毫秒 |
 | 显卡，每帧 | 1.7 到 2.5 毫秒 | 0.7 到 1.1 毫秒 |
 | 处理器，每帧 | 0.2 毫秒 | 0.8 到 1.5 毫秒 |
 
@@ -39,7 +40,7 @@
 
 ![打滚的八个瞬间，改动前后对比](https://raw.githubusercontent.com/XSGZLS711/cat-cursor/pr-images/look-3-roll.png)
 
-![点击后的八帧，改动前后对比](https://raw.githubusercontent.com/XSGZLS711/cat-cursor/pr-images/1-click.png)
+![点击后的画面，改动前后对比](https://raw.githubusercontent.com/XSGZLS711/cat-cursor/pr-images/look-6-tap.png)
 
 </details>
 
@@ -71,7 +72,7 @@ cd cat-cursor
 dotnet build windows
 ```
 
-也可以登录 GitHub，在[这次测试](https://github.com/XSGZLS711/cat-cursor/actions/runs/52285733206)页面底部下载名为 windows 的文件，里面有编译好的 `Cat Cursor.exe`。GitHub 会保留到 2027 年 3 月 28 日。
+也可以登录 GitHub，在[这次测试](https://github.com/XSGZLS711/cat-cursor/actions/runs/52452136014)页面底部下载名为 windows 的文件，里面有编译好的 `Cat Cursor.exe`。GitHub 会保留到 2027 年 3 月 29 日。
 
 ## 怎么用
 
@@ -89,8 +90,8 @@ dotnet build windows
 | 分支 | 内容 | 提给原项目的 PR |
 |---|---|---|
 | [`main`](https://github.com/XSGZLS711/cat-cursor/tree/main) | 原项目的代码和这份说明 | |
-| [`quicker`](https://github.com/XSGZLS711/cat-cursor/tree/quicker) | 点击更快、显卡更省，样子不变 | [#81](https://github.com/brocketdesign/cat-cursor/pull/81) |
-| [`livelier`](https://github.com/XSGZLS711/cat-cursor/tree/livelier) | 在 `quicker` 的基础上加了新身形和新动作 | [#87](https://github.com/brocketdesign/cat-cursor/pull/87) |
+| [`quicker`](https://github.com/XSGZLS711/cat-cursor/tree/quicker) | 点击后爪子不抬起、50 毫秒落地，显卡更省，样子不变 | [#81](https://github.com/brocketdesign/cat-cursor/pull/81) |
+| [`livelier`](https://github.com/XSGZLS711/cat-cursor/tree/livelier) | 在 `quicker` 的基础上加了新身形、新动作和新的拍爪，点击立刻听到 | [#87](https://github.com/brocketdesign/cat-cursor/pull/87) |
 | [`windows`](https://github.com/XSGZLS711/cat-cursor/tree/windows) | 用来触发 Windows 测试的副本 | |
 | [`pr-images`](https://github.com/XSGZLS711/cat-cursor/tree/pr-images) | 本页和 PR 里用到的图片 | |
 
@@ -115,7 +116,7 @@ Mac 版在 `Sources/`（Swift），Windows 版在 `windows/`（C#），大多数
 CATCURSOR_DIR=$(mktemp -d) "build/Cat Cursor.app/Contents/MacOS/CatCursor" --logictest
 ```
 
-`livelier` 的自检在 M4 MacBook Air 上（153 项）和 GitHub 的 Windows 机器上（173 项）全部通过。目前还没有在真正的 Windows 电脑、Intel Mac、带独立显卡的 Mac 和 120 Hz 屏幕上试过。
+`livelier` 的自检在 M4 MacBook Air 上（210 项）和 GitHub 的 Windows 机器上（228 项）全部通过。目前还没有在真正的 Windows 电脑、Intel Mac、带独立显卡的 Mac 和 120 Hz 屏幕上试过。
 
 ## 致谢
 
