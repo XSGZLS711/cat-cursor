@@ -72,7 +72,7 @@ cd cat-cursor
 dotnet build windows
 ```
 
-Or sign in to GitHub and download `windows` at the bottom of [this test run](https://github.com/XSGZLS711/cat-cursor/actions/runs/52452136014). It has a finished `Cat Cursor.exe`, and GitHub keeps it until 29 March 2027.
+Or sign in to GitHub and download `windows` at the bottom of [this test run](https://github.com/XSGZLS711/cat-cursor/actions/runs/52454520656). It has a finished `Cat Cursor.exe`, and GitHub keeps it until 29 March 2027.
 
 ## Using it
 
@@ -90,8 +90,8 @@ The app asks for no permissions and never goes online. The [original's page](htt
 | Branch | What's in it | Pull request to the original |
 |---|---|---|
 | [`main`](https://github.com/XSGZLS711/cat-cursor/tree/main) | the original's code and this page | |
-| [`quicker`](https://github.com/XSGZLS711/cat-cursor/tree/quicker) | a paw that lands 50 ms after a click without being lifted, and less work for the graphics chip, with the old look | [#81](https://github.com/brocketdesign/cat-cursor/pull/81) |
-| [`livelier`](https://github.com/XSGZLS711/cat-cursor/tree/livelier) | `quicker`, plus the new body and moves, the new tap, and clicks that are heard at once | [#87](https://github.com/brocketdesign/cat-cursor/pull/87) |
+| [`quicker`](https://github.com/XSGZLS711/cat-cursor/tree/quicker) | clicks that are heard at once, a paw that lands 50 ms after that without being lifted, and less work for the graphics chip, with the old look | [#81](https://github.com/brocketdesign/cat-cursor/pull/81) |
+| [`livelier`](https://github.com/XSGZLS711/cat-cursor/tree/livelier) | `quicker`, plus the new body and moves, and the new tap | [#87](https://github.com/brocketdesign/cat-cursor/pull/87) |
 | [`windows`](https://github.com/XSGZLS711/cat-cursor/tree/windows) | a copy that starts the Windows tests | |
 | [`pr-images`](https://github.com/XSGZLS711/cat-cursor/tree/pr-images) | the pictures on this page and in the pull requests | |
 

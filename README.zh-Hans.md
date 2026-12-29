@@ -72,7 +72,7 @@ cd cat-cursor
 dotnet build windows
 ```
 
-也可以登录 GitHub，在[这次测试](https://github.com/XSGZLS711/cat-cursor/actions/runs/52452136014)页面底部下载名为 windows 的文件，里面有编译好的 `Cat Cursor.exe`。GitHub 会保留到 2027 年 3 月 29 日。
+也可以登录 GitHub，在[这次测试](https://github.com/XSGZLS711/cat-cursor/actions/runs/52454520656)页面底部下载名为 windows 的文件，里面有编译好的 `Cat Cursor.exe`。GitHub 会保留到 2027 年 3 月 29 日。
 
 ## 怎么用
 
@@ -90,8 +90,8 @@ dotnet build windows
 | 分支 | 内容 | 提给原项目的 PR |
 |---|---|---|
 | [`main`](https://github.com/XSGZLS711/cat-cursor/tree/main) | 原项目的代码和这份说明 | |
-| [`quicker`](https://github.com/XSGZLS711/cat-cursor/tree/quicker) | 点击后爪子不抬起、50 毫秒落地，显卡更省，样子不变 | [#81](https://github.com/brocketdesign/cat-cursor/pull/81) |
-| [`livelier`](https://github.com/XSGZLS711/cat-cursor/tree/livelier) | 在 `quicker` 的基础上加了新身形、新动作和新的拍爪，点击立刻听到 | [#87](https://github.com/brocketdesign/cat-cursor/pull/87) |
+| [`quicker`](https://github.com/XSGZLS711/cat-cursor/tree/quicker) | 点击立刻听到，爪子不抬起、50 毫秒落地，显卡更省，样子不变 | [#81](https://github.com/brocketdesign/cat-cursor/pull/81) |
+| [`livelier`](https://github.com/XSGZLS711/cat-cursor/tree/livelier) | 在 `quicker` 的基础上加了新身形、新动作和新的拍爪 | [#87](https://github.com/brocketdesign/cat-cursor/pull/87) |
 | [`windows`](https://github.com/XSGZLS711/cat-cursor/tree/windows) | 用来触发 Windows 测试的副本 | |
 | [`pr-images`](https://github.com/XSGZLS711/cat-cursor/tree/pr-images) | 本页和 PR 里用到的图片 | |
 
