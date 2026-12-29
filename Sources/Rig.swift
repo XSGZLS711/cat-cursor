@@ -186,12 +186,14 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
     var paws: [(root: V3, toe: V3, heel: Float, thick: Float, thin: Float)] = []
     func leg(_ from: V3, _ off: V3, _ heel: V3, _ toes: Float, _ limb: Limb) {
         let front = limb == .leftFore || limb == .rightFore, side: Float = off.y > 0 ? 1 : -1, upper: Float = front ? 12.502 : 13.617, lower: Float = front ? 11.699 : 12.304
+        let up = front ? pose.splay * smooth((heel.z - 17) / 20) : 0, off = off + V3(1.2, side * 2.5, 0.8) * up      // a shoulder goes along with a paw that is held up
         let root = from + V3(off.x * cos(facing) - off.y * sin(facing), off.x * sin(facing) + off.y * cos(facing), off.z)
         let way = heel - root, far = max(simd_length(way), 0.001), dir = way / far, grow = max(1, far / (0.985 * (upper + lower))), a = upper * grow, b = lower * grow
         // Elbows point back and knees forward, and to the side when it lies down.
         let low = front ? clamp01((30 - pose.chest.z) / 12) : clamp01((22 - pose.hip.z) / 9), to = front ? V3(-0.96 + 0.6 * low, side * 0.306, -0.9 * low) : V3(0.96 - 0.65 * low, side * 0.216, 0.95 * low)
         let c = max(-1, min(1, (far * far + a * a - b * b) / (2 * far * a))), pole = simd_normalize(to - dir * simd_dot(to, dir) + V3(0, 0, 0.001)), knee = root + (dir * c + pole * sqrt(1 - c * c)) * a
-        let foot = V3(cos(toes), side * 0.049 * cos(toes), sin(toes)), toe = heel + foot * (front ? Fit.foreLong : Fit.hindLong)
+        let aside = up > 0 ? 0.45 * atan2(way.y, way.x) * up : side * 0.049
+        let foot = V3(cos(toes) * cos(aside), cos(toes) * sin(aside), sin(toes)), toe = heel + foot * (front ? Fit.foreLong : Fit.hindLong)
         let rootR = front ? Fit.foreRoot : Fit.hindRoot, kneeR = front ? Fit.foreKnee : Fit.hindKnee, heelR = front ? Fit.foreHeel : Fit.hindHeel, toeR = front ? Fit.foreToe : Fit.hindToe
         let bends = front ? Fit.foreBends : Fit.hindBends, line = bent([SIMD4(root, rootR), SIMD4(knee, kneeR), SIMD4(heel, heelR), SIMD4(toe, toeR)], bends, steps: 2)
         let along = bent([SIMD4(0, 0, 0, 0), SIMD4(0.5, 0, 0, 0), SIMD4(1, 0, 0, 0), SIMD4(1, 0, 0, 0)], bends, steps: 2)      // the same for how far down the leg that is
@@ -205,12 +207,12 @@ func buildRig(_ pose: Pose, style s: Style, heading: Float, eyes: EyeMode, spinn
     let shoulder = V3(0.975 + 8.565 * upright, 7.878 + 0.354 * upright, -5.276 - 2.641 * upright), thigh = V3(0.169 + 3.179 * upright, 8.429 + 5.876 * upright, -4.463 + 3.503 * upright), other = V3(1, -1, 1)
     leg(pose.chest, shoulder, pose.fl, pose.flToes, .leftFore); leg(pose.chest, shoulder * other, pose.fr, pose.frToes, .rightFore)
     leg(pose.hip, thigh, pose.hl, pose.hlToes, .leftHind); leg(pose.hip, thigh * other, pose.hr, pose.hrToes, .rightHind)
-    // When its hips are down on the ground, fur fills the gaps between paws that stand side by side. As it gets up that draws back towards the shoulders. On its side or its back there is none.
+    // When its hips are down on the ground, fur fills the gaps between paws that stand side by side. As it gets up that draws back towards the shoulders. On its side or its back there is none, nor between paws that are held up.
     // It has no line of its own, but it hides those of the paws behind it, less so (k) beside the hind paws.
     let low = clamp01((24.5 - pose.hip.z) / 5.5) * clamp01(1 - 5 * abs(pose.rollX)) * (1 - pose.tuck)
     if low > 0 {
         for (i, j, less) in [(0, 1, 0), (2, 0, 3), (3, 1, 3)] as [(Int, Int, Float)] {
-            let far = low * clamp01(1.4 - abs(paws[i].heel - paws[j].heel) / 8), a = simd_mix(paws[i].root, paws[i].toe, V3(repeating: far)), b = simd_mix(paws[j].root, paws[j].toe, V3(repeating: far))
+            let up = pose.splay * smooth((max(paws[i].heel, paws[j].heel) - 17) / 20), far = low * (1 - up) * clamp01(1.4 - abs(paws[i].heel - paws[j].heel) / 8), a = simd_mix(paws[i].root, paws[i].toe, V3(repeating: far)), b = simd_mix(paws[j].root, paws[j].toe, V3(repeating: far))
             if far > 0 { add(a, mix(paws[i].thick, paws[i].thin, far), b, mix(paws[j].thick, paws[j].thin, far), .paw, k: less, .web) }
         }
     }

@@ -14,10 +14,17 @@ static class Still
     public static void Live(Surface to, Animator a, Style s, float scale, float ox = 0, float oy = 0, bool bones = false)
     {
         bool pic = s.animal == Animal.picture;
-        var f = Rig.Build(a.pose, s, a.heading + a.spin, a.eyes, a.act == Act.loading ? M.frac(a.time * 1.25f) : -1, a.time);
+        var f = a.Frame(s);
         if (pic) to.Clear(); else Renderer.Shared.Draw(f, to, scale, ox, oy);
-        if (!pic && !bones && !Effects.Active(a)) return;
-        using (var g = Graphics.FromImage(to.bmp)) { Effects.Setup(g, to.h, scale, ox, oy); if (pic) Sticker.Draw(g, a, s); Effects.Draw(g, a, f, s, bones && !pic); }
+        if (pic) using (var g = Graphics.FromImage(to.bmp)) { Effects.Setup(g, to.h, scale, ox, oy); Sticker.Draw(g, a, s); }
+        Extras(to, a, f, s, scale, ox, oy, bones && !pic);
+    }
+    /// Everything around the character. The ring of a tap lies under it, and a tap on its far side is behind it.
+    static void Extras(Surface to, Animator a, RigFrame f, Style s, float scale, float ox, float oy, bool bones)
+    {
+        bool far = a.tapping && Math.Sin(a.heading) > 0.1;
+        if (far || Effects.Waves(a)) to.Under(g => { Effects.Setup(g, to.h, scale, ox, oy); Effects.Wave(g, a); if (far) Effects.Draw(g, a, f, s, bones); });
+        if (!far && (bones || Effects.Active(a))) using (var g = Graphics.FromImage(to.bmp)) { Effects.Setup(g, to.h, scale, ox, oy); Effects.Draw(g, a, f, s, bones); }
     }
 
     public static Bitmap Image(Style s, Act act = Act.idle, float t = 0, float heading = -2.3f, float scale = 2, RectangleF? crop = null, float shadow = 1, bool bones = false, Func<Pose, Pose> tweak = null)
@@ -34,9 +41,9 @@ static class Still
             }
             else
             {
-                var f = Rig.Build(tweak == null ? a.pose : tweak(a.pose), s, heading + a.spin, a.eyes, act == Act.loading ? M.frac(t) : -1, t, shadow);
+                var f = a.Frame(s, tweak == null ? a.pose : tweak(a.pose), M.frac(t), shadow);
                 Renderer.Shared.Draw(f, to, scale, r.X, r.Y);
-                using (var g = Graphics.FromImage(to.bmp)) { Effects.Setup(g, h, scale, r.X, r.Y); Effects.Draw(g, a, f, s, bones); }
+                Extras(to, a, f, s, scale, r.X, r.Y, bones);
             }
             return new Bitmap(to.bmp);      // a copy that owns its memory
         }
@@ -181,7 +188,7 @@ static class Sticker
         {
             case Act.walk: case Act.drag: y = Math.Abs(Math.Sin(w)) * 9; rot = Math.Sin(w) * 0.12; sy = 1 + Math.Sin(w * 2) * 0.05; sx = 2 - sy; break;
             case Act.run: y = Math.Abs(Math.Sin(w)) * 16; rot = left * 0.2 + Math.Sin(w) * 0.08; sy = 1 + Math.Abs(Math.Sin(w)) * 0.1; sx = 2 - sy; break;
-            case Act.leftPaw: case Act.rightPaw: case Act.bothPaws: { double k = t < 0.03 ? t / 0.03 : Math.Max(0, 1 - (t - 0.03) / 0.3); sy = 1 - 0.25 * k; sx = 1 + 0.2 * k; rot = left * 0.18 * k; break; }
+            case Act.leftPaw: case Act.rightPaw: case Act.bothPaws: { double k = t < 0.045 ? -9 * t : t < 0.082 ? -0.4 + 1.4 * (t - 0.045) / 0.037 : Math.Max(0, 1 - (t - 0.082) / 0.3); sy = 1 - 0.3 * k; sx = 1 + 0.24 * k; rot = left * 0.2 * k; break; }
             case Act.fall: rot = t < 1.35 ? t / 1.35 * 6 * Math.PI : Math.PI * 0.5 * left * Math.Min(1, Math.Max(0, (3.4 - t) * 3)); y = t < 1.35 ? 8 : 0; break;
             case Act.purr: rot = Math.Sin(T * 12) * 0.12; x = Math.Sin(T * 40) * 0.8; break;
             case Act.roll: rot = a.rollAngle * left; break;

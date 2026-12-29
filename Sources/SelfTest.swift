@@ -53,7 +53,27 @@ enum SelfTest {
         check("a click counts at once, and only once", first == [1, 0, 0] && repeated == [0, 0, 0] && missed == [0, 1, 0] && after == [0, 0, 1], "\(first) \(repeated) \(missed) \(after)")
         c = Clicks([7, 0, 0]); let ahead = c.take([8, 0, 0], 0.01); c.hear(0); let same = c.take([8, 0, 0], 0.01); c.hear(0); let next = c.take([9, 0, 0], 0.01)
         check("a click that is counted before it is reported is still one click", ahead == [1, 0, 0] && same == [0, 0, 0] && next == [1, 0, 0], "\(ahead) \(same) \(next)")
-        f = fresh(); check("left click", run(0.1, f) { _, i in var m = at(500, 500); m.leftClicks = i == 2 ? 1 : 0; return m }.contains(.leftPaw))
+        f = fresh(); var jump: Float = 0, most: Float = 0
+        for i in 0..<30 { let was = f.anim.spin; var m = at(500 - 3 * Double(i), 500); m.leftClicks = i == 0 ? 1 : 0; m.left = true; f.step(1 / 60, m); most = max(most, abs(f.anim.spin)); if i > 1 { jump = max(jump, abs(f.anim.spin - was)) } }
+        check("does not jerk when a tap turns into a drag", f.anim.act == .drag && most > 0.1 && jump < 0.6 * most && abs(f.anim.spin) < 0.01, "\(most) \(jump) \(f.anim.spin)")
+        f = fresh(); let went = run(0.4, f) { t, i in var m = at(500 + 600 * max(0, t - 0.1), 500); m.leftClicks = i == 0 ? 1 : 0; return m }
+        check("is off again soon after a click", went.contains(.leftPaw) && f.anim.act == .run, "\(f.anim.act)")
+        // A tap goes up first, comes down hard, and never waits for the cat to turn round.
+        f = fresh(); var up: Float = 0; for i in 0..<5 { var m = at(500, 500); m.leftClicks = i == 0 ? 1 : 0; m.left = true; f.step(1 / 60, m); up = max(up, f.anim.pose.fl.z) }
+        check("the paw goes up and is down again within five pictures", up > 45 && f.anim.pose.fl.z < 12 && hypot(f.anim.pose.fl.x - 45, f.anim.pose.fl.y - 5) < 8, "\(up) \(f.anim.pose.fl)")
+        // From every side the raised paw can be seen: it is clear of the body, or on the near side of it.
+        for a in [Act.leftPaw, .rightPaw, .bothPaws] { for i in 0..<16 {
+            let c = Animator(); c.heading = Float(i) * .pi / 8 - .pi; c.play(.idle); c.snap(); for _ in 0..<30 { c.step(1 / 60) }; c.play(.fall); for _ in 0..<150 { c.step(1 / 60) }; c.play(a, restart: true); for _ in 0..<3 { c.step(1 / 60) }
+            let h = c.heading + c.spin, seen = (a == .rightPaw ? [c.pose.fr] : a == .leftPaw ? [c.pose.fl] : [c.pose.fl, c.pose.fr]).map { V2(($0.x - c.pose.head.x) * cos(h) - ($0.y - c.pose.head.y) * sin(h), ($0.x - c.pose.head.x) * sin(h) + ($0.y - c.pose.head.y) * cos(h)) }
+            check("\(a) can be seen at \(i * 45 / 2 - 180)", abs(c.spin) < 0.8 && seen.contains { abs($0.x) > 17 || $0.y < -20 }, "\(c.spin) \(seen)")
+        } }
+        for wait in [0.2, 0.8, 1.1] {
+            f = fresh(); _ = run(0.6, f) { t, _ in at(500, 500 + 500 * t) }; _ = run(wait, f) { _, _ in at(500, 800) }; let faced = f.anim.heading; var turned: Float = 0
+            _ = run(0.9, f) { _, i in var m = at(500, 800); m.leftClicks = i == 0 ? 1 : 0; turned = max(turned, abs(wrapAngle(f.anim.heading - faced))); return m }
+            let later = run(2, f) { _, _ in at(500, 800) }
+            check("taps with its back turned, \(wait) s after it stopped, and only then comes round", turned < 0.02 && sin(faced) > 0.1 && sin(f.anim.heading) < 0 && !later.contains(.leftPaw), "\(faced) \(turned) \(f.anim.heading)")
+        }
+        f = fresh(); check("left click", run(0.15, f) { _, i in var m = at(500, 500); m.leftClicks = i == 2 ? 1 : 0; return m }.contains(.leftPaw))
         check("the paw lands right after the click", simd_length(f.anim.pose.fl - V3(45, 5, 5)) < 5, "\(f.anim.pose.fl)")
         f = fresh(); var slip: Float = 0; for i in 0..<40 { var m = at(500, 500); m.left = true; m.leftClicks = i == 0 ? 1 : 0; f.step(0.05, m); if i > 2 { slip = max(slip, simd_length(f.anim.pose.fl - V3(45, 5, 5))) } }
         check("a held paw stays on the pointer, also on a slow computer", slip < 5, "\(slip)")
@@ -100,6 +120,7 @@ enum SelfTest {
         f = left(.none); check("no toy, no play", !run(39, f) { _, _ in at(500, 500) }.contains(.play)); f = left(.any); _ = run(18, f) { _, _ in at(500, 500) }; check("surprise picks a real toy", Plaything.real.contains(f.anim.toy) && f.anim.act == .play)
         func cues(_ secs: Double, _ g: (Double, Int) -> MouseSample) -> [Act] { let f = fresh(); var l: [Act] = []; for i in 0..<Int(secs * 60) { f.step(1 / 60, g(Double(i) / 60, i)); if let c = f.cue { l.append(c) } }; return l }
         check("one sound per click", cues(1) { _, i in var m = at(500, 500); m.leftClicks = i == 2 ? 1 : 0; return m } == [.leftPaw])
+        check("a sound for each of two quick clicks", cues(1) { _, i in var m = at(500, 500); m.leftClicks = i == 2 || i == 4 ? 1 : 0; return m } == [.leftPaw, .leftPaw])
         check("one sound per scroll", cues(1) { _, _ in var m = at(500, 500); m.scroll = 4; return m } == [.roll])
         check("one sound per volume change", cues(1) { _, i in var m = at(500, 500); m.volume = i == 1 ? 0.5 : nil; return m } == [.meow])
         check("hard shake sounds once", cues(1.6) { t, _ in at(500 + 150 * CGFloat(sin(t * 2 * .pi * 4)), 500) } == [.fall])

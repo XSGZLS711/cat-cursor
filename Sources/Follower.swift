@@ -42,7 +42,8 @@ final class Follower {
     private(set) var shrink: CGFloat = 1
     private(set) var idle: Double = 0
     private(set) var gap: CGFloat = 0
-    private(set) var cue: Act?            // set for the one frame where a move with a sound begins
+    private(set) var cue: Act?            // set for the one frame where a move with a sound begins, and for a tap when it hits the ground
+    private var raised: Act?, hit = CGPoint.zero      // a paw that is up and has not come down yet, and where the last one did
     private var last: CGPoint?
     private var stood = CGPoint.zero, stoodAt = 0.0, still = 0.0     // where the pointer was a moment ago, and for how long it has not moved at all
     private var velocity = 0.0
@@ -93,7 +94,7 @@ final class Follower {
         let gx = Double(dx / k), gy = Double((m.p.y - from.y) / low / k), way = hypot(gx, gy)       // on the ground, where depth looks shorter
         var ex = m.p.x - pos.x, ey = m.p.y - pos.y
         let ease = 1 - exp(-20 * dt); vx += (gx / dt - vx) * ease; vy += (gy / dt - vy) * ease
-        rest = idle == 0 || locked ? 0 : rest + dt; stroll = idle > 0.3 ? 0 : stroll + Double(moved / k)
+        rest = idle == 0 || locked || anim.tapping && !anim.finished ? 0 : rest + dt; stroll = idle > 0.3 ? 0 : stroll + Double(moved / k)
         let drowsy = (act == .sleep || act == .wake) && stroll < 60         // a nudge wakes it up, but does not turn it round
         if moved > 0, settling, !locked { settling = false; wanted = anim.heading }
         let off = Self.round(wanted, Float(atan2(vy, vx)))
@@ -109,6 +110,8 @@ final class Follower {
             let side = wrapAngle(wanted - Self.home)
             if abs(side) > 0.45 { wanted = Self.home + (side > 0 ? 0.175 : -0.175); settling = true }
         }
+        // A click is answered from where it stands, also with its back turned: it does not walk on round first.
+        if m.leftClicks + m.rightClicks + m.otherClicks > 0 { settling = false; wanted = anim.heading; back = 0 }
         let turn = settling ? wrapAngle(wanted - anim.heading) : Self.round(anim.heading, wanted)
         var now: Float = 0, look: Float = 0
         if !locked || act == .fall && anim.t > 0.3 {
@@ -149,9 +152,9 @@ final class Follower {
             wanted = s == .fall ? Self.home + 0.175 : anim.heading; settling = true      // it comes round while it spins, and always falls with its head to the left
             anim.play(s, restart: true); cue = s
         }
-        else if m.leftClicks > 0 { anim.play(.leftPaw, restart: true); cue = .leftPaw }
-        else if m.rightClicks > 0 { anim.play(.rightPaw, restart: true); cue = .rightPaw }
-        else if m.otherClicks > 0 { anim.play(.bothPaws, restart: true); cue = .bothPaws }
+        else if m.leftClicks > 0 { tap(.leftPaw) }
+        else if m.rightClicks > 0 { tap(.rightPaw) }
+        else if m.otherClicks > 0 { tap(.bothPaws) }
         else if dragging { anim.play(.drag) }
         else if let v = m.volume {
             anim.loudness = v
@@ -159,7 +162,7 @@ final class Follower {
             anim.play(.meow, restart: true); cue = .meow
             if again { anim.step(0.13) }          // already talking: skip the pop-in
         }
-        else if act.duration != nil, !anim.finished, !(moving && (act == .stretch || act == .wake) && (stroll > 60 || anim.t > 0.9)) { }
+        else if act.duration != nil, !anim.finished, !(moving && (act == .stretch || act == .wake) && (stroll > 60 || anim.t > 0.9) || moving && anim.tapping && anim.t > 0.2) { }      // a paw on its way back does not hold it up when the pointer moves on
         else if scrollIdle < 0.32, abs(m.scroll) > 0 || act == .roll { if act != .roll { cue = .roll }; anim.play(.roll) }
         else if moving {
             if act == .sleep, anim.t > 3, stroll < 60 { anim.play(.wake) }
@@ -179,7 +182,10 @@ final class Follower {
         anim.stride = min(1, max(0.4, Float(unit) / (90 * anim.gait)))
         if m.scroll != 0 { anim.rollSpeed = max(4, min(16, Float(abs(m.scroll)) * 1.1 + 4)) * (m.scroll > 0 ? -1 : 1) }
         anim.step(Float(dt))
+        if let r = raised, anim.act != r || anim.t >= Animator.contact { cue = cue ?? r; raised = nil; if anim.act == r { hit = m.p } }
+        anim.landedAt = V2(Float((hit.x - pos.x) / k), Float((hit.y - pos.y) / k))
     }
+    private func tap(_ a: Act) { cue = raised; raised = a; anim.play(a, restart: true) }
     func jump(to p: CGPoint) { pos = p; last = p; late = .zero }
     /// How far to turn from one heading to another: the short way, but if that shows its back, the way through the front.
     private static func round(_ from: Float, _ to: Float) -> Float {

@@ -29,7 +29,8 @@ sealed class Follower
     public Plaything toy = Plaything.none;      // what it plays with when nothing happens
     public double calm; double playFrom = 12, playFor = 15;   // calm: no mouse and no keyboard
     public double shrink = 1, idle, gap;
-    public Act? cue;                    // set for the one frame where a move with a sound begins
+    public Act? cue;                    // set for the one frame where a move with a sound begins, and for a tap when it hits the ground
+    Act? raised; P2 hit;                // a paw that is up and has not come down yet, and where the last one did
     P2 stood; double stoodAt, still;    // where the pointer was a moment ago, and for how long it has not moved at all
     P2? last, downAt; P2 late;          // late: how far the feet still have to go, after turning about or when the pointer leapt
     double velocity, scrollIdle = 9, dirX, runX, runStart, clock, cooldown, nextStretch = 14;
@@ -70,7 +71,7 @@ sealed class Follower
         bool busy = act == Act.fall || act == Act.purr, locked = busy && !anim.finished, press = m.left || m.right || m.other || m.leftClicks + m.rightClicks + m.otherClicks > 0;
         double my = m.p.y - from.y, low = Rig.ProjectGround(0, 1).y, gy = my / low, way = hypot(dx, gy) / k, ex = m.p.x - pos.x, ey = m.p.y - pos.y;     // g and way: on the ground, where depth looks shorter
         double ease = 1 - Math.Exp(-20 * dt); vx += (dx / dt / k - vx) * ease; vy += (gy / dt / k - vy) * ease;
-        rest = idle == 0 || locked ? 0 : rest + dt; stroll = idle > 0.3 ? 0 : stroll + moved / k;
+        rest = idle == 0 || locked || anim.tapping && !anim.finished ? 0 : rest + dt; stroll = idle > 0.3 ? 0 : stroll + moved / k;
         bool drowsy = (act == Act.sleep || act == Act.wake) && stroll < 60;       // a nudge wakes it up, but does not turn it round
         if (moved > 0 && settling && !locked) { settling = false; wanted = anim.heading; }
         float off = Round(wanted, (float)Math.Atan2(vy, vx)); bool turning = back > 14;
@@ -87,6 +88,8 @@ sealed class Follower
             float side = wrapAngle(wanted - Home);
             if (abs(side) > 0.45f) { wanted = Home + (side > 0 ? 0.175f : -0.175f); settling = true; }
         }
+        // A click is answered from where it stands, also with its back turned: it does not walk on round first.
+        if (m.leftClicks + m.rightClicks + m.otherClicks > 0) { settling = false; wanted = anim.heading; back = 0; }
         float turn = settling ? wrapAngle(wanted - anim.heading) : Round(anim.heading, wanted), now = 0, look = 0;
         if (!locked || act == Act.fall && anim.t > 0.3f)
         {
@@ -120,21 +123,22 @@ sealed class Follower
         scrollIdle = m.scroll != 0 ? 0 : scrollIdle + dt;
         bool moving = unit > 26 || err > 9 * k;
         void Hit(Act a) { anim.play(a, true); cue = a; }
+        void Tap(Act a) { cue = raised; raised = a; anim.play(a, true); }
         if (shake is Act s)
         {
             wanted = s == Act.fall ? Home + 0.175f : anim.heading; settling = true;      // it comes round while it spins, and always falls with its head to the left
             Hit(s);
         }
-        else if (m.leftClicks > 0) Hit(Act.leftPaw);
-        else if (m.rightClicks > 0) Hit(Act.rightPaw);
-        else if (m.otherClicks > 0) Hit(Act.bothPaws);
+        else if (m.leftClicks > 0) Tap(Act.leftPaw);
+        else if (m.rightClicks > 0) Tap(Act.rightPaw);
+        else if (m.otherClicks > 0) Tap(Act.bothPaws);
         else if (dragging) anim.play(Act.drag);
         else if (m.volume is float v)
         {
             anim.loudness = v; bool again = act == Act.meow; Hit(Act.meow);
             if (again) anim.step(0.13f);        // already talking: skip the pop-in
         }
-        else if (act.Duration() != null && !anim.finished && !(moving && (act == Act.stretch || act == Act.wake) && (stroll > 60 || anim.t > 0.9f))) { }
+        else if (act.Duration() != null && !anim.finished && !(moving && (act == Act.stretch || act == Act.wake) && (stroll > 60 || anim.t > 0.9f) || moving && anim.tapping && anim.t > 0.2f)) { }      // a paw on its way back does not hold it up when the pointer moves on
         else if (scrollIdle < 0.32 && (Math.Abs(m.scroll) > 0 || act == Act.roll)) { if (act != Act.roll) cue = Act.roll; anim.play(Act.roll); }
         else if (moving)
         {
@@ -156,6 +160,8 @@ sealed class Follower
         anim.stride = min(1, max(0.4f, (float)unit / (90 * anim.gait)));
         if (m.scroll != 0) anim.rollSpeed = clamp((float)Math.Abs(m.scroll) * 1.1f + 4, 4, 16) * (m.scroll > 0 ? -1 : 1);
         anim.step((float)dt);
+        if (raised is Act r && (anim.act != r || anim.t >= Animator.Contact)) { cue = cue ?? r; raised = null; if (anim.act == r) hit = m.p; }
+        anim.landedAt = new V2((float)((hit.x - pos.x) / k), (float)((hit.y - pos.y) / k));
     }
     public void jump(P2 p) { pos = p; last = p; late = new P2(0, 0); }
     /// How far to turn from one heading to another: the short way, but if that shows its back, the way through the front.

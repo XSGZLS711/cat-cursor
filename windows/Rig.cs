@@ -114,12 +114,14 @@ sealed class Rig
     void Leg(V3 from, V3 off, V3 heel, float toes, Limb limb, float facing)
     {
         bool front = limb == Limb.leftFore || limb == Limb.rightFore; float side = off.y > 0 ? 1 : -1, upper = front ? 12.502f : 13.617f, lower = front ? 11.699f : 12.304f;
+        float up = front ? pose.splay * smooth((heel.z - 17) / 20) : 0; off += new V3(1.2f, side * 2.5f, 0.8f) * up;      // a shoulder goes along with a paw that is held up
         V3 root = from + new V3(off.x * cos(facing) - off.y * sin(facing), off.x * sin(facing) + off.y * cos(facing), off.z), way = heel - root;
         float far = max(way.Length, 0.001f), grow = max(1, far / (0.985f * (upper + lower))), a = upper * grow, b = lower * grow; var dir = way * (1 / far);
         // Elbows point back and knees forward, and to the side when it lies down.
         float low = front ? clamp01((30 - pose.chest.z) / 12) : clamp01((22 - pose.hip.z) / 9); var to = front ? new V3(-0.96f + 0.6f * low, side * 0.306f, -0.9f * low) : new V3(0.96f - 0.65f * low, side * 0.216f, 0.95f * low);
         float c = clamp((far * far + a * a - b * b) / (2 * far * a), -1, 1); V3 pole = (to - dir * V3.Dot(to, dir) + new V3(0, 0, 0.001f)).Unit, knee = root + (dir * c + pole * (float)Math.Sqrt(1 - c * c)) * a;
-        V3 foot = new V3(cos(toes), side * 0.049f * cos(toes), sin(toes)), toe = heel + foot * (front ? Fit.foreLong : Fit.hindLong);
+        float aside = up > 0 ? 0.45f * (float)Math.Atan2(way.y, way.x) * up : side * 0.049f;
+        V3 foot = new V3(cos(toes) * cos(aside), cos(toes) * sin(aside), sin(toes)), toe = heel + foot * (front ? Fit.foreLong : Fit.hindLong);
         float rootR = front ? Fit.foreRoot : Fit.hindRoot, kneeR = front ? Fit.foreKnee : Fit.hindKnee, heelR = front ? Fit.foreHeel : Fit.hindHeel, toeR = front ? Fit.foreToe : Fit.hindToe;
         var bends = front ? Fit.foreBends : Fit.hindBends; var line = Bent(new[] { new V4(root, rootR), new V4(knee, kneeR), new V4(heel, heelR), new V4(toe, toeR) }, bends, 2);
         var along = Bent(new[] { new V4(0, 0, 0, 0), new V4(0.5f, 0, 0, 0), new V4(1, 0, 0, 0), new V4(1, 0, 0, 0) }, bends, 2);      // the same for how far down the leg that is
@@ -132,14 +134,14 @@ sealed class Rig
         paws.Add((root, toe, heel.z, rootR, toeR));
     }
     readonly List<(V3 root, V3 toe, float heel, float thick, float thin)> paws = new List<(V3, V3, float, float, float)>();
-    /// When its hips are down on the ground, fur fills the gaps between paws that stand side by side. As it gets up that draws back towards the shoulders. On its side or its back there is none.
+    /// When its hips are down on the ground, fur fills the gaps between paws that stand side by side. As it gets up that draws back towards the shoulders. On its side or its back there is none, nor between paws that are held up.
     /// It has no line of its own, but it hides those of the paws behind it, less so (k) beside the hind paws.
     void Webs()
     {
         float low = clamp01((24.5f - pose.hip.z) / 5.5f) * clamp01(1 - 5 * abs(pose.rollX)) * (1 - pose.tuck); if (low <= 0) return;
         foreach (var (i, j, less) in new[] { (0, 1, 0f), (2, 0, 3f), (3, 1, 3f) })
         {
-            float far = low * clamp01(1.4f - abs(paws[i].heel - paws[j].heel) / 8);
+            float up = pose.splay * smooth((max(paws[i].heel, paws[j].heel) - 17) / 20), far = low * (1 - up) * clamp01(1.4f - abs(paws[i].heel - paws[j].heel) / 8);
             if (far > 0) Add(V3.Mix(paws[i].root, paws[i].toe, far), mix(paws[i].thick, paws[i].thin, far), V3.Mix(paws[j].root, paws[j].toe, far), mix(paws[j].thick, paws[j].thin, far), Part.paw, less, limb: Limb.web);
         }
     }

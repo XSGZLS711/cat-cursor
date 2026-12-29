@@ -14,7 +14,7 @@ static class Acts
         switch (a)
         {
             case Act.leftPaw: case Act.rightPaw: return 0.42f;
-            case Act.bothPaws: return 0.52f;
+            case Act.bothPaws: return 0.44f;
             case Act.fall: return 3.6f;
             case Act.purr: return 2.6f;
             case Act.stretch: return 2.8f;
@@ -34,6 +34,7 @@ struct Pose
     public float flToes, frToes, hlToes, hrToes;             // how far each foot points up
     public float headYaw, headPitch, headRoll, earBack, earOut, earSide, flick;    // ears: laid back, apart, how much more the left one hangs over, and a flick of just one: the left one above 0, the right one below
     public float rollX, rollY, turn, lift, sway;             // sway: to the right, whichever way it faces
+    public float splay;                                      // a front paw that is up points outwards, with the leg
     public float hipR, midR, chestR;                         // how thick the body is, against what suits its length
     public float flat, bib;                                  // how flat the body is, over and above what the ground does to it; how far the fur of the chest hangs down to the front paws
     public float eyeOpen, mouth, tuck, squash;
@@ -124,7 +125,9 @@ sealed class Animator
     public Plaything toys = Plaything.yarn, toy = Plaything.yarn;     // what it may play with, and the toy in use
     public float toyTime, toyShow;      // it pops in, and shrinks away when play stops
 
-    const float tapRate = 46; static readonly V3 tapL = new V3(45, 5, Pose.Floor), tapR = new V3(45, -5, Pose.Floor);      // where a paw lands: on the pointer
+    public const float Contact = 0.082f;                    // when a tap hits the ground
+    public float landed { get; private set; } = -9; public V2? landedAt;      // when the last one did, and where, seen from the feet of the cat
+    public bool tapping => act == Act.leftPaw || act == Act.rightPaw || act == Act.bothPaws;
     public bool finished => act.Duration() is float d && t >= d;
     /// It stands, sits or lies there, has finished getting there, and does not flick an ear: nothing moves quickly.
     public bool calm => ((act == Act.idle || act == Act.sit) && t > 1 || act == Act.sleep && t > 1.5f) && pose.flick == 0;
@@ -135,21 +138,28 @@ sealed class Animator
         // A kick of squash and stretch sells the change of move.
         if (act == Act.run && (a == Act.idle || a == Act.walk) || act == Act.roll) motion.squash -= 2.6f;
         else if (a == Act.run) motion.squash -= 1.6f;
-        // A tap answers the button at once: the paw sets off at full speed, with a small hop, instead of being lifted first.
-        float go = tapRate * 1.5f;      // paws are 1.5 times as quick as the rest
-        if (a == Act.leftPaw || a == Act.bothPaws) motion.fl = (tapL - pose.fl) * go + new V3(0, 0, 1300);
-        if (a == Act.rightPaw || a == Act.bothPaws) motion.fr = (tapR - pose.fr) * go + new V3(0, 0, 1300);
+        if (act == Act.fall || act == Act.purr) { pose.turn = 0; motion.turn = 0; }       // whole turns are not taken back
         act = a; t = 0;
         if (a == Act.roll) rollAngle = 0;
         if (a == Act.play) toy = toys.Pick();
     }
-    public void seek(float x) { t = x; toyTime = x; toyShow = act == Act.play ? 1 : 0; time = x; phase = x * gait; rollAngle = x * rollSpeed; pose = target(); motion = default; }
+    /// The cat as it is now, ready to be drawn.
+    public RigFrame Frame(Style s, Pose? p = null, float? spinner = null, float shadow = 1) => Rig.Build(Planted(p ?? pose), s, heading + spin, eyes, act == Act.loading ? spinner ?? frac(time * 1.25f) : -1, time, shadow);
+    /// In a tap, and right after it, the body turns over its feet: those on the ground stay where they are.
+    Pose Planted(Pose p)
+    {
+        if (act == Act.fall || act == Act.purr || p.turn == 0) return p;
+        float c = cos(p.turn), s = sin(p.turn); V3 stay(V3 v) => V3.Mix(v, new V3(v.x * c + v.y * s, v.y * c - v.x * s, v.z), 1 - smooth((v.z - 8) / 8));
+        p.hl = stay(p.hl); p.hr = stay(p.hr); p.fl = stay(p.fl); p.fr = stay(p.fr); return p;
+    }
+    public void seek(float x) { t = x; toyTime = x; toyShow = act == Act.play ? 1 : 0; time = x; phase = x * gait; rollAngle = x * rollSpeed; landed = tapping && x >= Contact ? Contact : -9; pose = target(); motion = default; }
 
     public void step(float dt)
     {
         time += dt;
         // While the button is held, freeze the tap at the moment of contact.
-        t += dt; if (held && (act == Act.leftPaw || act == Act.rightPaw || act == Act.bothPaws)) t = Math.Min(t, 0.16f);
+        float was = t; t += dt; if (held && tapping) t = Math.Min(t, 0.16f);
+        if (tapping && was < Contact && t >= Contact) { landed = time; landedAt = null; }
         if (act.Duration() is float d && t > d) t = d;
         if (act == Act.play) toyTime = t;
         toyShow += ((act == Act.play ? 1 : 0) - toyShow) * (1 - (float)Math.Exp(-(act == Act.play ? 9 : 16) * dt));
@@ -163,7 +173,7 @@ sealed class Animator
         float quick = rate; var goal = target(M.max(0, 1.36f / quick - dt / 2 - 0.002f));
         Pose.Spring(ref pose, ref motion, goal, quick, min(dt, 0.05f));
         if (act == Act.roll) { pose.rollY = goal.rollY; motion.rollY = 0; }
-        pose.flick = goal.flick;      // too quick for a spring
+        pose.flick = goal.flick; pose.splay = goal.splay;      // too quick for a spring
         pose.squash = clamp(pose.squash, -0.22f, 0.2f); pose.eyeOpen = clamp01(pose.eyeOpen); pose.mouth = max(0, pose.mouth); pose.tuck = clamp01(pose.tuck);
         pose.earBack = clamp(pose.earBack, -0.15f, 2.6f);
     }
@@ -174,7 +184,7 @@ sealed class Animator
         {
             switch (act)
             {
-                case Act.leftPaw: case Act.rightPaw: case Act.bothPaws: return tapRate;
+                case Act.leftPaw: case Act.rightPaw: case Act.bothPaws: return 130;
                 case Act.walk: case Act.run: return 34 + 60 * smooth(t / 0.3f);
                 case Act.drag: case Act.roll: return 40;
                 case Act.idle: return 19;
@@ -201,7 +211,7 @@ sealed class Animator
         }
     }
     /// Extra turn on top of the heading (spinning, turning while purring).
-    public float spin => act == Act.purr ? Moves.purr.At(t).turn : act == Act.fall ? Moves.fall.At(t).turn : 0;
+    public float spin => act == Act.purr ? Moves.purr.At(t).turn : act == Act.fall ? Moves.fall.At(t).turn : pose.turn;
 
     /// The pose for `ahead` seconds from now.
     Pose target(float ahead = 0)
@@ -225,11 +235,11 @@ sealed class Animator
             case Act.meow:
                 p = Moves.meow.At(s); p.mouth = smooth((s - 0.06f) / 0.1f) * (1 - smooth((s - 0.8f) / 0.2f));
                 p.headRoll += 1.6f * deg * cos(2 * PI * (s - 0.03f) / 0.114f) * p.mouth; p.head.y += 0.5f * cos(2 * PI * (s - 0.022f) / 0.0905f) * p.mouth; break;     // its voice makes the head tremble
-            case Act.leftPaw: p = Moves.paw.At(s); break;
-            case Act.rightPaw: p = Moves.paw.At(s).Mirror(); break;
-            case Act.bothPaws: p = Moves.both.At(s); break;
+            case Act.leftPaw: p = Tap(s, heading); break;
+            case Act.rightPaw: p = Tap(s, PI - heading).Mirror(); break;
+            case Act.bothPaws: p = Moves.both.At(s); p.turn *= -cos(heading); p.splay = 1; break;      // its chest turns towards the viewer
             case Act.drag:
-                p = Moves.both.At(0); var w = Moves.walk.At(round); p.hl = w.hl; p.hr = w.hr; p.hlToes = w.hlToes; p.hrToes = w.hrToes; p.hip.y = w.hip.y; p.hip.z += w.hip.z - 31; p.tail1 = w.tail1; p.tail2 = w.tail2; p.tail3 = w.tail3; break;
+                p = Moves.both.At(Contact); var w = Moves.walk.At(round); p.hl = w.hl; p.hr = w.hr; p.hlToes = w.hlToes; p.hrToes = w.hrToes; p.hip.y = w.hip.y; p.hip.z += w.hip.z - 31; p.tail1 = w.tail1; p.tail2 = w.tail2; p.tail3 = w.tail3; break;
             case Act.roll: p = Moves.roll.At((rollAngle + rollSpeed * ahead) / (2 * PI)); p.rollY = rollAngle; p.lift = 2.7f + 0.9f * sin(rollAngle + rollSpeed * ahead); p.tuck = 1; break;
             case Act.purr:
             {
@@ -275,6 +285,13 @@ sealed class Animator
             if (n > 0 && n < 2) p.flick = twitch * (n < 1 ? 0.24f : 0.13f) * (float)Math.Pow(sin(PI * frac(n)), 3);
         }
         return p;
+    }
+    /// The left paw goes up and comes down. A cat turns a little while its paw is up, so that the paw can be seen from every side; which way depends on where it looks.
+    static Pose Tap(float s, float way)
+    {
+        Pose p; if (s >= Contact) p = Moves.paw.At(s);
+        else { float a = frac(way / (2 * PI)) * 360, far = a < 11 ? 1 : smooth((a - 225) / 90); p = Pose.Mix(Moves.paw.At(s), Moves.farPaw.At(s), far); }
+        p.splay = 1; return p;
     }
     /// Standing still: it breathes, swings its tail, and now and then has a look to the side.
     Pose stand(float clock)

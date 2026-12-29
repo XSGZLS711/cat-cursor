@@ -11,7 +11,7 @@ using System.Text;
 sealed class Surface : IDisposable
 {
     public readonly int w, h; public readonly IntPtr bits, dc; public readonly Bitmap bmp;
-    readonly IntPtr dib, old;
+    readonly IntPtr dib, old; Surface below;
     public Surface(int w, int h)
     {
         this.w = w; this.h = h; dc = Native.CreateCompatibleDC(IntPtr.Zero);
@@ -21,7 +21,14 @@ sealed class Surface : IDisposable
         old = Native.SelectObject(dc, dib); bmp = new Bitmap(w, h, w * 4, PixelFormat.Format32bppPArgb, bits);
     }
     public unsafe void Clear() { var p = (uint*)bits; for (int i = 0; i < w * h; i++) p[i] = 0; }
-    public void Dispose() { bmp.Dispose(); Native.SelectObject(dc, old); Native.DeleteObject(dib); Native.DeleteDC(dc); }
+    /// Puts what `paint` draws behind what is there already.
+    public unsafe void Under(Action<Graphics> paint)
+    {
+        if (below == null) below = new Surface(w, h); below.Clear(); using (var g = Graphics.FromImage(below.bmp)) paint(g);
+        byte* p = (byte*)bits, q = (byte*)below.bits;
+        for (int i = 0; i < w * h; i++, p += 4, q += 4) if (q[3] != 0 && p[3] != 255) { int gap = 255 - p[3]; for (int c = 0; c < 4; c++) p[c] += (byte)((q[c] * gap + 127) / 255); }
+    }
+    public void Dispose() { below?.Dispose(); bmp.Dispose(); Native.SelectObject(dc, old); Native.DeleteObject(dib); Native.DeleteDC(dc); }
 }
 
 /// Draws the cat with Direct3D 11, which every Windows 10 and 11 has. Without a graphics card it falls back to the processor.

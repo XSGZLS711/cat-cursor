@@ -11,6 +11,17 @@ enum Effects {
         }
     }
 
+    /// Where a paw has come down a ring runs out over the ground, quickly at first, and fades. It lies under the cat.
+    static func wave(_ a: Animator) -> (box: CGRect, fill: CGColor, rim: CGColor)? {
+        let u = CGFloat(a.time - a.landed) / 0.5; guard u >= 0, u < 1 else { return nil }
+        let q = 1 - u, r = 48 * (1 - q * q * q * q), p = Follower.paw(a.heading, 1), at = a.landedAt.map { CGPoint(x: CGFloat($0.x), y: CGFloat($0.y)) } ?? p, low = CGFloat(camS)
+        return (CGRect(x: 120 + at.x - r, y: 58 + at.y - r * low, width: 2 * r, height: 2 * r * low), NSColor(white: 0, alpha: 0.075 * q).cgColor, NSColor(hex: "F6F6F3").withAlphaComponent(0.95 * q * q).cgColor)
+    }
+    static func wave(_ c: CGContext, _ a: Animator) {
+        guard let w = wave(a) else { return }
+        c.setFillColor(w.fill); c.fillEllipse(in: w.box); c.setStrokeColor(w.rim); c.setLineWidth(1.6); c.strokeEllipse(in: w.box)
+    }
+
     static func draw(_ c: CGContext, _ a: Animator, _ f: RigFrame, _ s: Style, bones: Bool = false) {
         let t = CGFloat(a.t), head = CGPoint(x: CGFloat(f.head.x), y: CGFloat(f.head.y)), top = CGFloat(f.earTop.y)
         let accent = NSColor(hex: s.accent), white = NSColor(hex: "FAFAF7"), ink = NSColor(hex: "2B2B2B"), side: CGFloat = cos(a.heading) <= 0 ? 1 : -1      // which way its body is, seen from its head
@@ -20,8 +31,8 @@ enum Effects {
         switch a.act {
         case .leftPaw, .rightPaw, .bothPaws:
             // Five short strokes shoot out over the ground around the paw. The one that would lie on the leg is left out.
-            let k = t / 0.15, on = 1 - rise((k - 0.65) / 0.35), r0 = 11 + 12 * k * (2 - k), low = CGFloat(camS)
-            guard k < 1 else { break }
+            let k = (t - CGFloat(Animator.contact)) / 0.15, on = 1 - rise((k - 0.65) / 0.35), r0 = 11 + 12 * k * (2 - k), low = CGFloat(camS)
+            guard k >= 0, k < 1 else { break }
             for i in -2...2 {
                 let g = CGFloat(a.heading) + CGFloat(i) * .pi / 5, r1 = r0 + (i % 2 == 0 ? 9.8 : 6.6), x = cos(g), y = sin(g) * low
                 if sin(g) > 0.8 { continue }

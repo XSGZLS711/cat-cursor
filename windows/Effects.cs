@@ -36,6 +36,16 @@ static class Effects
     static Color Fade(Color c, double k) => Color.FromArgb((int)(c.A * Math.Max(0, Math.Min(1, k))), c);
     static Color Grey(double w, double k) => Fade(Color.FromArgb((int)(w * 255), (int)(w * 255), (int)(w * 255)), k);
 
+    /// Where a paw has come down a ring runs out over the ground, quickly at first, and fades. It lies under the cat.
+    public static bool Waves(Animator a) { float u = (a.time - a.landed) / 0.5f; return u >= 0 && u < 1; }
+    public static void Wave(Graphics g, Animator a)
+    {
+        if (!Waves(a)) return;
+        var p = Follower.Paw(a.heading, 1); float q = 1 - (a.time - a.landed) / 0.5f, r = 48 * (1 - q * q * q * q), x = 120 + (a.landedAt?.x ?? (float)p.x), y = 58 + (a.landedAt?.y ?? (float)p.y); if (r < 0.1f) return;
+        using (var b = new SolidBrush(Grey(0, 0.075 * q))) g.FillEllipse(b, x - r, y - r * Rig.CamS, 2 * r, 2 * r * Rig.CamS);
+        using (var b = new Pen(Fade(Style.Rgb("F6F6F3"), 0.95 * q * q), 1.6f)) g.DrawEllipse(b, x - r, y - r * Rig.CamS, 2 * r, 2 * r * Rig.CamS);
+    }
+
     public static void Draw(Graphics g, Animator a, RigFrame f, Style s, bool bones = false)
     {
         float t = a.t, hx = f.head.x, hy = f.head.y, top = f.earTop.y, side = Math.Cos(a.heading) <= 0 ? 1 : -1; var accent = Style.Rgb(s.accent);      // side: which way its body is, seen from its head
@@ -45,7 +55,7 @@ static class Effects
             case Act.leftPaw: case Act.rightPaw: case Act.bothPaws:
             {
                 // Five short strokes shoot out over the ground around the paw. The one that would lie on the leg is left out.
-                float k = t / 0.15f, on = 1 - Rise((k - 0.65f) / 0.35f), r0 = 11 + 12 * k * (2 - k); if (k >= 1) break;
+                float k = (t - Animator.Contact) / 0.15f, on = 1 - Rise((k - 0.65f) / 0.35f), r0 = 11 + 12 * k * (2 - k); if (k < 0 || k >= 1) break;
                 for (int i = -2; i <= 2; i++)
                 {
                     double q = a.heading + i * Math.PI / 5; float r1 = r0 + (i % 2 == 0 ? 9.8f : 6.6f), ux = Cos(q), uy = Sin(q) * Rig.CamS;

@@ -15,9 +15,10 @@ enum Still {
             return c.makeImage()
         }
         var p = a.pose; tweak?(&p)
-        let f = buildRig(p, style: s, heading: heading + a.spin, eyes: a.eyes, spinner: act == .loading ? frac(t) : -1, time: t, shadow: shadow, wind: a.wind)
+        let f = a.rig(s, pose: p, spinner: frac(t), shadow: shadow)
+        Effects.wave(c, a); let far = a.tapping && sin(heading) > 0.1; if far { Effects.draw(c, a, f, s, bones: bones) }
         if let g = Renderer.shared.image(f, crop: crop, scale: scale) { c.draw(g, in: crop) }
-        Effects.draw(c, a, f, s, bones: bones)
+        if !far { Effects.draw(c, a, f, s, bones: bones) }
         return c.makeImage()
     }
 
